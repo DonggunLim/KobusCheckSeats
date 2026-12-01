@@ -24,3 +24,6 @@ export const NOTIFY_STATUS = {
 } as const;
 
 export type NotifyStatus = (typeof NOTIFY_STATUS)[keyof typeof NOTIFY_STATUS];
+
+export const NOTIFY_FAILED_MESSAGE =
+  "좌석을 찾았지만 텔레그램 알림 전송에 실패했습니다. 다음 확인 때 다시 보냅니다.";

@@ -7,7 +7,12 @@ import prisma from "../shared/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { getKSTNow, getMonitoringDeadlineKST } from "../shared/lib/date";
 import { sendTelegramMessage } from "@/shared/lib/telegram/telegram-message";
-import { JOB_CANCEL_REASON_KEY, NOTIFY_STATUS, type NotifyStatus } from "@/shared/constants/job";
+import {
+  JOB_CANCEL_REASON_KEY,
+  NOTIFY_FAILED_MESSAGE,
+  NOTIFY_STATUS,
+  type NotifyStatus,
+} from "@/shared/constants/job";
 import { publishJobStatusUpdate } from "@/shared/lib/queue/job-events";
 import { logger } from "@/shared/lib/logger";
 import type { CheckResult } from "@/shared/types/bus-check.types";
@@ -16,7 +21,6 @@ const log = logger.child({ module: "check-seats-worker" });
 
 // 재시도 없이 다음 확인으로 넘어가기 위한 신호 (BullMQ backoff로 다음 확인을 예약)
 const CONTINUE_MONITORING = "CONTINUE_MONITORING";
-const NOTIFY_FAILED_MESSAGE = "좌석을 찾았지만 텔레그램 알림 전송에 실패했습니다. 다음 확인 때 다시 보냅니다.";
 
 // 워커 생성
 const worker = new Worker<CheckSeatsJobData>(

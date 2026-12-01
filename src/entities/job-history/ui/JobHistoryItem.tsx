@@ -3,7 +3,7 @@
 import { useState } from "react";
 import axios from "axios";
 import type { JobHistoryItem } from "../model/types";
-import { JOB_CANCEL_REASON_LABEL } from "@/shared/constants/job";
+import { JOB_CANCEL_REASON_LABEL, NOTIFY_FAILED_MESSAGE, NOTIFY_STATUS } from "@/shared/constants/job";
 import { KOBUS, KOBUS_BOOKING_URL } from "@/shared/constants/kobus";
 import { toast } from "@/shared/ui/use-toast";
 
@@ -14,23 +14,23 @@ interface JobHistoryItemCardProps {
 
 const STATUS_CONFIG = {
   waiting: {
-    color: "text-text-secondary",
+    color: "bg-cream-bg text-text-primary",
     label: "감시 중 · 다음 확인 대기",
   },
   active: {
-    color: "text-green-primary",
+    color: "bg-green-primary/10 text-green-dark",
     label: "감시 중 · 좌석 확인 중",
   },
   completed: {
-    color: "text-green-dark",
+    color: "bg-green-primary/10 text-green-dark",
     label: "좌석 발견",
   },
   failed: {
-    color: "text-red-accent",
+    color: "bg-red-accent/10 text-red-accent",
     label: "감시 실패",
   },
   cancelled: {
-    color: "text-orange-accent",
+    color: "bg-cream-bg text-text-primary",
     label: "감시 종료",
   },
 };
@@ -67,15 +67,34 @@ function getResultSlots(result: unknown): ResultSlot[] {
   );
 }
 
-const LAST_CHECK_PREVIEW = 4;
+const checkTimeFormatter = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function CheckTime({ dateTime }: { dateTime: string }) {
+  const timestamp = Date.parse(dateTime);
+  return Number.isFinite(timestamp) ? (
+    <time dateTime={dateTime} className="tabular-nums">
+      {checkTimeFormatter.format(timestamp)}
+    </time>
+  ) : null;
+}
 
 export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardProps) {
   const [isCancelling, setIsCancelling] = useState(false);
   const status = STATUS_CONFIG[job.status];
 
   const canCancel = job.status === "waiting" || job.status === "active";
-  const resultSlots = getResultSlots(job.result);
-  const availableResults = job.status === "completed" ? resultSlots.filter((slot) => slot.hasSeats) : [];
+  const resultSlots = canCancel || job.status === "completed" ? getResultSlots(job.result) : [];
+  const availableResults = resultSlots.filter((slot) => slot.hasSeats);
+  const notificationFailed = job.notifyStatus === NOTIFY_STATUS.FAILED;
+  const checkError = notificationFailed && job.error === NOTIFY_FAILED_MESSAGE ? null : job.error;
+  const resultTimestamp = typeof job.result?.timestamp === "string" ? job.result.timestamp : null;
   const schedule =
     job.timeRangeStart && job.timeRangeEnd
       ? `${job.timeRangeStart}~${job.timeRangeEnd} 출발 전체`
@@ -119,6 +138,16 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
             )}
           </div>
 
+          <p className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${status.color}`}>
+            {job.status === "active" && (
+              <span
+                aria-hidden="true"
+                className="size-3 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
+              />
+            )}
+            {status.label}
+          </p>
+
           {/* Monitored schedule */}
           <div className="flex items-start gap-2">
             <span className="text-xs text-text-secondary min-w-10 shrink-0">일정</span>
@@ -132,22 +161,47 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
             </span>
           </div>
 
-          {/* 진행 중인 감시: 마지막 확인 시각과 그때 본 좌석 상태 */}
-          {canCancel && job.lastCheckedAt && (
-            <div className="flex items-start gap-2">
-              <span className="text-xs text-text-secondary min-w-10 shrink-0">최근</span>
-              <div className="text-xs text-text-primary min-w-0 break-words">
-                {/* KST 벽시계 시각이 UTC 표기로 저장되므로 문자열에서 바로 읽는다. */}
-                <span className="text-text-secondary">{job.lastCheckedAt.slice(11, 16)} 확인 · </span>
-                {resultSlots.length === 0
-                  ? "결과 없음"
-                  : resultSlots
-                      .slice(0, LAST_CHECK_PREVIEW)
-                      .map((slot) => `${slot.time} ${slot.hasSeats ? slot.remainSeats : slot.status}`)
-                      .join(" · ")}
-                {resultSlots.length > LAST_CHECK_PREVIEW &&
-                  ` 외 ${resultSlots.length - LAST_CHECK_PREVIEW}대`}
-              </div>
+          {canCancel && (
+            <div className="space-y-1 rounded-lg bg-cream-bg/60 p-3 text-sm text-text-primary">
+              {job.lastCheckedAt && (
+                <p className="text-xs text-text-secondary">
+                  최근 조회 시도{" "}
+                  {/* The database stores the Seoul wall clock with a UTC suffix. */}
+                  <CheckTime dateTime={job.lastCheckedAt.replace(/Z$/, "+09:00")} />
+                </p>
+              )}
+              {checkError && (
+                <p className="wrap-anywhere text-xs text-red-accent">조회 오류: {checkError}</p>
+              )}
+              {resultSlots.length > 0 ? (
+                <>
+                  <p className="font-medium">
+                    마지막 성공 결과
+                    {resultTimestamp && (
+                      <> · <CheckTime dateTime={resultTimestamp} /></>
+                    )}
+                  </p>
+                  <p className={availableResults.length > 0 ? "font-semibold text-green-dark" : "text-text-secondary"}>
+                    {availableResults.length > 0
+                      ? `빈자리 있는 차량 ${availableResults.length}대`
+                      : "확인된 빈자리 없음"}
+                  </p>
+                  <details className="text-xs">
+                    <summary className="w-fit cursor-pointer rounded-sm py-3 font-medium text-green-dark underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2">
+                      출발 시각별 결과
+                    </summary>
+                    <ul className="space-y-1 border-t border-beige-light pt-2 tabular-nums">
+                      {resultSlots.map((slot, index) => (
+                        <li key={`${slot.time}-${index}`} className={slot.hasSeats ? "font-semibold text-green-dark" : undefined}>
+                          {slot.time} · {slot.hasSeats ? `잔여 ${slot.remainSeats}` : slot.status}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </>
+              ) : (
+                <p className="text-text-secondary">아직 확인된 좌석 결과가 없습니다.</p>
+              )}
             </div>
           )}
 
@@ -166,31 +220,42 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
                 ) : (
                   <p>이 기록에는 표시할 시간·좌석 상세 정보가 없습니다.</p>
                 )}
-                <p className="text-text-secondary">
-                  발견 당시 잔여석입니다. 현재 좌석은 예매 화면에서 다시 확인하세요.
-                </p>
-                {availableResults.some((slot) => slot.status === KOBUS.STATUS.DEPARTING_SOON) && (
-                  <p className="text-text-secondary">
-                    출발 임박 차량은 고속버스 앱에서만 예매할 수 있습니다.
-                  </p>
-                )}
-                <a
-                  href={KOBUS_BOOKING_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-10 items-center rounded-md border border-field-border px-3 text-sm font-medium text-green-dark hover:bg-cream-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
-                >
-                  코버스 예매 페이지 (새 탭)
-                </a>
               </div>
             </div>
           )}
 
-          {/* 확인에 성공하면 오류가 지워지므로, 남아 있는 오류는 가장 최근 확인의 오류다. */}
-          {(job.status === "failed" || canCancel) && job.error && (
+          {(job.status === "completed" || (canCancel && availableResults.length > 0)) && (
+            <div className="space-y-1 text-xs text-text-secondary">
+              <p>발견 당시 잔여석입니다. 현재 좌석은 예매 화면에서 다시 확인하세요.</p>
+              {availableResults.some((slot) => slot.status === KOBUS.STATUS.DEPARTING_SOON) && (
+                <p>출발 임박 차량은 고속버스 앱에서만 예매할 수 있습니다.</p>
+              )}
+              <a
+                href={KOBUS_BOOKING_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-10 items-center rounded-md border border-field-border px-3 text-sm font-medium text-green-dark hover:bg-cream-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+              >
+                코버스 예매 페이지 (새 탭)
+              </a>
+            </div>
+          )}
+
+          {notificationFailed && (
+            <div className="rounded-lg bg-red-accent/5 p-3 text-sm text-red-accent">
+              <p className="font-semibold">텔레그램 전송 실패</p>
+              <p className="mt-1">
+                {canCancel
+                  ? "다음 조회에서도 빈자리가 있으면 알림 전송을 다시 시도합니다."
+                  : "감시가 끝나 알림을 다시 보내지 않습니다."}
+              </p>
+            </div>
+          )}
+
+          {job.status === "failed" && checkError && (
             <div className="flex items-start gap-2">
               <span className="text-xs text-text-secondary min-w-10 shrink-0">오류</span>
-              <p className="text-xs text-red-accent min-w-0 break-words">{job.error}</p>
+              <p className="min-w-0 text-xs text-red-accent wrap-anywhere">{checkError}</p>
             </div>
           )}
           {job.status === "cancelled" && job.reason && (
@@ -202,41 +267,11 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
             </div>
           )}
         </div>
-
-        {/* Only spin while a check is running. */}
-        {job.status === "active" && (
-          <svg
-            aria-hidden="true"
-            className="shrink-0 text-green-primary motion-safe:animate-spin"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-          >
-            <circle
-              className="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              strokeWidth="4"
-            />
-            <path
-              className="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
-        )}
       </div>
 
-      {/* 상태 및 등록일 - 전체 넓이 사용 */}
+      {/* Registration metadata and cancellation */}
       <div className="flex flex-wrap items-center justify-between gap-3 w-full text-xs mt-2 pr-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex items-center gap-2">
-            <span className="text-text-secondary min-w-10">상태</span>
-            <span className={`font-medium ${status.color}`}>{status.label}</span>
-          </div>
           <div className="flex items-center gap-2">
             <span className="text-text-secondary">등록</span>
             <span className="text-text-primary">{job.createdAt.split("T")[0]}</span>
@@ -249,7 +284,7 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
           )}
           {job.notifiedCount > 0 && (
             <div className="flex items-center gap-2">
-              <span className="text-text-secondary">알림</span>
+              <span className="text-text-secondary">텔레그램 전송</span>
               <span className="text-green-dark font-medium">{job.notifiedCount}회</span>
             </div>
           )}
