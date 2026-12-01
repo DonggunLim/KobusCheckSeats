@@ -19,7 +19,7 @@ export function JobHistoryList() {
             감시 기록
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            등록한 노선의 감시 상태와 최근 좌석 확인 결과를 볼 수 있습니다.
+            진행 중인 감시를 먼저 보여드립니다. 종료된 기록은 그 아래에 등록 최신순으로 표시합니다.
           </p>
         </div>
         <button
