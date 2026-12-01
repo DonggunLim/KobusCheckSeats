@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import axios from "axios";
 import type { JobHistoryItem } from "../model/types";
 import { JOB_CANCEL_REASON_LABEL, NOTIFY_FAILED_MESSAGE, NOTIFY_STATUS } from "@/shared/constants/job";
@@ -86,10 +86,14 @@ function CheckTime({ dateTime }: { dateTime: string }) {
 }
 
 export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardProps) {
-  const [isCancelling, setIsCancelling] = useState(false);
-  const status = STATUS_CONFIG[job.status];
-
-  const canCancel = job.status === "waiting" || job.status === "active";
+  const [cancellation, setCancellation] = useState<"idle" | "pending" | "cancelled">("idle");
+  const cancelDialog = useRef<HTMLDialogElement>(null);
+  const dialogId = useId();
+  const isMonitoring = job.status === "waiting" || job.status === "active";
+  const isCancelling = cancellation === "pending";
+  const canCancel = isMonitoring && cancellation !== "cancelled";
+  const displayStatus = isMonitoring && cancellation === "cancelled" ? "cancelled" : job.status;
+  const status = STATUS_CONFIG[displayStatus];
   const resultSlots = canCancel || job.status === "completed" ? getResultSlots(job.result) : [];
   const availableResults = resultSlots.filter((slot) => slot.hasSeats);
   const notificationFailed = job.notifyStatus === NOTIFY_STATUS.FAILED;
@@ -100,26 +104,30 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
       ? `${job.timeRangeStart}~${job.timeRangeEnd} 출발 전체`
       : job.targetTimes.join(", ");
 
-  const handleCancel = async () => {
-    if (!confirm("좌석 감시를 취소하시겠습니까? 더 이상 좌석을 확인하지 않습니다.")) {
-      return;
-    }
+  const openCancelDialog = () => {
+    const dialog = cancelDialog.current;
+    if (!dialog || dialog.open) return;
+    dialog.returnValue = "";
+    dialog.showModal();
+  };
 
-    setIsCancelling(true);
+  const handleCancel = async () => {
+    if (!canCancel || isCancelling) return;
+    setCancellation("pending");
     try {
       await axios.delete(`/api/queue/job`, {
         params: { jobId: job.jobId },
       });
+      setCancellation("cancelled");
       onJobCancelled?.();
     } catch (error) {
+      setCancellation("idle");
       console.error("Job cancellation failed:", error);
       toast({
         title: "감시 취소에 실패했습니다",
-        description: "잠시 후 다시 시도해주세요.",
+        description: "새로고침으로 상태를 확인한 뒤 다시 시도해 주세요.",
         variant: "destructive",
       });
-    } finally {
-      setIsCancelling(false);
     }
   };
   return (
@@ -139,7 +147,7 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
           </div>
 
           <p className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${status.color}`}>
-            {job.status === "active" && (
+            {displayStatus === "active" && (
               <span
                 aria-hidden="true"
                 className="size-3 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
@@ -293,15 +301,63 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
         {canCancel && (
           <button
             type="button"
-            onClick={handleCancel}
+            onClick={openCancelDialog}
             disabled={isCancelling}
-            aria-label={`${job.departure} → ${job.arrival} ${job.targetMonth} ${job.targetDate}일 ${schedule} 감시 취소`}
+            aria-haspopup="dialog"
+            aria-label={`${job.departure} → ${job.arrival} ${job.targetMonth} ${job.targetDate}일 ${schedule} ${isCancelling ? "감시 취소 중" : "감시 취소"}`}
             className="min-h-9 rounded px-2 text-sm font-medium text-red-accent enabled:cursor-pointer enabled:hover:bg-red-accent/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-accent disabled:opacity-50"
           >
             {isCancelling ? "취소 중…" : "감시 취소"}
           </button>
         )}
       </div>
+      <div role="status">
+        {isCancelling && (
+          <p className="mt-2 text-sm text-text-secondary">감시 취소 요청을 처리 중입니다.</p>
+        )}
+        {cancellation === "cancelled" && displayStatus === "cancelled" && (
+          <p className="mt-2 text-sm font-medium text-green-dark">감시를 취소했습니다.</p>
+        )}
+      </div>
+
+      {canCancel && (
+        <dialog
+          ref={cancelDialog}
+          aria-labelledby={`${dialogId}-title`}
+          aria-describedby={`${dialogId}-description`}
+          onClose={(event) => {
+            if (event.currentTarget.returnValue === "stop") void handleCancel();
+          }}
+          className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overscroll-contain rounded-2xl border border-beige-light bg-white p-5 text-text-primary shadow-lg backdrop:bg-black/40"
+        >
+          <h3 id={`${dialogId}-title`} className="text-lg font-semibold">이 감시를 취소할까요?</h3>
+          <div id={`${dialogId}-description`} className="mt-3 space-y-2 text-sm text-text-secondary">
+            <p className="wrap-anywhere rounded-lg bg-cream-bg/60 p-3">
+              <strong className="block text-text-primary">{job.departure} → {job.arrival}</strong>
+              <span className="mt-1 block tabular-nums">
+                {job.targetMonth} {job.targetDate}일 · {schedule}
+              </span>
+            </p>
+            <p>이 노선과 시간에 대한 좌석 확인과 알림을 중단합니다.</p>
+          </div>
+          <form method="dialog" className="mt-5 flex flex-wrap justify-end gap-2">
+            <button
+              type="submit"
+              value="keep"
+              className="min-h-11 rounded-lg border border-field-border px-4 text-sm font-medium text-green-dark hover:bg-cream-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+            >
+              감시 유지
+            </button>
+            <button
+              type="submit"
+              value="stop"
+              className="min-h-11 rounded-lg bg-red-accent px-4 text-sm font-semibold text-white hover:bg-red-accent/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-accent"
+            >
+              감시 취소
+            </button>
+          </form>
+        </dialog>
+      )}
     </li>
   );
 }
