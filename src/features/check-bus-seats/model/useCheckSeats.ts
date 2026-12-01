@@ -1,6 +1,8 @@
 import { useState, useCallback } from "react";
 import axios from "axios";
 import { useJobHistoryContext } from "@/entities/job-history";
+import { getDepartureTimestampKST } from "@/shared/lib/date";
+import { getTimeRangeError } from "@/shared/lib/time-range";
 import { CheckBusSeatsFormData } from "./types";
 
 type RegistrationFeedback = {
@@ -16,8 +18,16 @@ export function useCheckSeats() {
   const startSession = useCallback(
     async (formData: CheckBusSeatsFormData) => {
       const isRange = formData.mode === "range";
-      if (isRange ? formData.timeRange.start > formData.timeRange.end : formData.selectedTimes.length === 0) {
-        setFeedback({ kind: "error", message: "확인할 출발 시각을 다시 선택하세요." });
+      const selectionError = isRange
+        ? getTimeRangeError(
+            formData.timeRange,
+            getDepartureTimestampKST(formData.date, formData.timeRange.end)
+          )
+        : formData.selectedTimes.length === 0
+          ? "확인할 출발 시각을 다시 선택하세요."
+          : null;
+      if (selectionError) {
+        setFeedback({ kind: "error", message: selectionError });
         return false;
       }
 

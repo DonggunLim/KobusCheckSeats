@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { getTodayDate } from "@/shared/lib/date";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { getDepartureTimestampKST, getTodayDate } from "@/shared/lib/date";
+import { getTimeRangeError } from "@/shared/lib/time-range";
 import type {
   CheckBusSeatsFormData,
   TimeSelectionMode,
@@ -22,9 +23,38 @@ function createInitialFormData(): CheckBusSeatsFormData {
   };
 }
 
+function useTimeRangeValidation({ mode, date, timeRange }: CheckBusSeatsFormData) {
+  const deadline = mode === "range" ? getDepartureTimestampKST(date, timeRange.end) : null;
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      let timer: number | undefined;
+      if (deadline !== null) {
+        const scheduleExpiry = () => {
+          const delay = deadline - Date.now();
+          if (delay > 0) {
+            timer = window.setTimeout(scheduleExpiry, Math.min(delay, 2 ** 31 - 1));
+          } else {
+            onChange();
+          }
+        };
+        scheduleExpiry();
+      }
+      return () => window.clearTimeout(timer);
+    },
+    [deadline]
+  );
+
+  return useSyncExternalStore(
+    subscribe,
+    () => (deadline === null ? null : getTimeRangeError(timeRange, deadline)),
+    () => null
+  );
+}
+
 export function useSearchPanel() {
   const [resetKey, setResetKey] = useState(0);
   const [formData, setFormData] = useState<CheckBusSeatsFormData>(createInitialFormData);
+  const timeRangeError = useTimeRangeValidation(formData);
 
   // 노선 변경 핸들러
   const handleRouteChange = (route: {
@@ -80,6 +110,7 @@ export function useSearchPanel() {
 
   return {
     formData,
+    timeRangeError,
     resetKey,
     handleRouteChange,
     handleTimesChange,

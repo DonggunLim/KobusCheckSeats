@@ -20,6 +20,7 @@ const subscribeToClientSnapshot = () => () => {};
 export function SearchPanel() {
   const {
     formData,
+    timeRangeError,
     resetKey,
     handleRouteChange,
     handleTimesChange,
@@ -43,7 +44,7 @@ export function SearchPanel() {
           노선과 날짜를 고른 뒤 알림을 받을 출발 시각을 선택하세요.
         </p>
       </div>
-      <RegistrationForm formData={formData} onSuccess={resetForm}>
+      <RegistrationForm formData={formData} timeRangeError={timeRangeError} onSuccess={resetForm}>
         <Fragment key={resetKey}>
           <RouteSelector onRouteChange={handleRouteChange} />
           <DepartureDateField date={formData.date} onDateChange={handleDateChange} />
@@ -59,6 +60,7 @@ export function SearchPanel() {
           selectedTimes={formData.selectedTimes}
           onTimesChange={handleTimesChange}
           timeRange={formData.timeRange}
+          timeRangeError={timeRangeError}
           onTimeRangeChange={handleTimeRangeChange}
         />
 

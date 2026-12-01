@@ -47,6 +47,10 @@ export function getCurrentKSTYear(): number {
   return Number(getKSTDateString().slice(0, 4));
 }
 
+export function getDepartureTimestampKST(date: string, time: string): number {
+  return Date.parse(`${date}T${time}:00+09:00`);
+}
+
 export function getTargetDateTimeKST(
   targetYear: number | undefined,
   targetMonth: string,
@@ -56,7 +60,7 @@ export function getTargetDateTimeKST(
   const year = targetYear ?? getCurrentKSTYear();
   const month = String(parseInt(targetMonth.replace("월", ""), 10)).padStart(2, "0");
   const day = String(parseInt(targetDate, 10)).padStart(2, "0");
-  return new Date(`${year}-${month}-${day}T${time}:00+09:00`);
+  return new Date(getDepartureTimestampKST(`${year}-${month}-${day}`, time));
 }
 
 /**

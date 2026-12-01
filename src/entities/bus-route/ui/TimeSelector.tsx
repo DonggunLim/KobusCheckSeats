@@ -15,6 +15,7 @@ interface TimeSelectorProps {
   selectedTimes: string[];
   onTimesChange: (times: string[]) => void;
   timeRange: TimeRange;
+  timeRangeError: string | null;
   onTimeRangeChange: (range: TimeRange) => void;
 }
 
@@ -42,6 +43,7 @@ export function TimeSelector({
   selectedTimes,
   onTimesChange,
   timeRange,
+  timeRangeError,
   onTimeRangeChange,
 }: TimeSelectorProps) {
   const { availableTimes, loading, error, seats, checkedAt, retry } = useAvailableTimes(
@@ -115,6 +117,7 @@ export function TimeSelector({
       {hasRoute && mode === "range" ? (
         <RangeFields
           timeRange={timeRange}
+          timeRangeError={timeRangeError}
           onTimeRangeChange={onTimeRangeChange}
           loading={loading}
           error={error}
@@ -237,6 +240,7 @@ function DepartureTimes({
 
 function RangeFields({
   timeRange,
+  timeRangeError,
   onTimeRangeChange,
   loading,
   error,
@@ -245,6 +249,7 @@ function RangeFields({
   checkedAtText,
 }: {
   timeRange: TimeRange;
+  timeRangeError: string | null;
   onTimeRangeChange: (range: TimeRange) => void;
   loading: boolean;
   error: string | null;
@@ -254,7 +259,6 @@ function RangeFields({
 }) {
   const inRange = availableTimes.filter((time) => time >= timeRange.start && time <= timeRange.end);
   const soldOutCount = inRange.filter((time) => seats?.[time]?.soldOut).length;
-  const invalid = timeRange.start > timeRange.end;
 
   return (
     <div className="space-y-3">
@@ -272,17 +276,16 @@ function RangeFields({
           label="끝"
           value={timeRange.end}
           onChange={(end) => onTimeRangeChange({ ...timeRange, end })}
-          invalid={invalid}
+          invalid={!!timeRangeError}
         />
       </div>
-      <p id="time-range-status" role="status" className={`text-sm ${invalid ? "text-red-accent" : "text-text-secondary"}`}>
-        {invalid
-          ? "끝 시각을 시작 시각과 같거나 더 늦게 선택하세요."
-          : loading || error
+      <p id="time-range-status" role="status" className={`text-sm ${timeRangeError ? "text-red-accent" : "text-text-secondary"}`}>
+        {timeRangeError ??
+          (loading || error
             ? null
             : inRange.length > 0
               ? `${checkedAtText}범위 내 ${inRange.length}개 시각 중 ${soldOutCount}개 매진`
-              : "이 범위에는 아직 조회되는 배차가 없습니다."}
+              : "이 범위에는 아직 조회되는 배차가 없습니다.")}
       </p>
     </div>
   );

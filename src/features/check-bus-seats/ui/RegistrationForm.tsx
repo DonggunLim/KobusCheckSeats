@@ -6,11 +6,12 @@ import { useCheckSeats } from "../model/useCheckSeats";
 
 interface RegistrationFormProps {
   formData: CheckBusSeatsFormData;
+  timeRangeError: string | null;
   onSuccess: () => void;
   children: ReactNode;
 }
 
-export function RegistrationForm({ formData, onSuccess, children }: RegistrationFormProps) {
+export function RegistrationForm({ formData, timeRangeError, onSuccess, children }: RegistrationFormProps) {
   const { isChecking, feedback, startSession } = useCheckSeats();
   const isRange = formData.mode === "range";
   const missing = !formData.departureTerminalCd
@@ -20,7 +21,7 @@ export function RegistrationForm({ formData, onSuccess, children }: Registration
       : !formData.date
         ? "출발 날짜를 선택하세요."
         : isRange
-          ? formData.timeRange.start > formData.timeRange.end
+          ? timeRangeError
             ? "확인할 시간대 범위를 수정하세요."
             : null
           : formData.selectedTimes.length === 0
