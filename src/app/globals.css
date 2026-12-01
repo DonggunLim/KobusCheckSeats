@@ -3,9 +3,10 @@
 @theme {
   --color-cream-bg: #f5efe7;
   --color-beige-light: #e8dcc8;
+  --color-field-border: #968873;
   --color-green-primary: #5a6e6a;
   --color-green-dark: #4a5f5b;
-  --color-orange-accent: #e67e50;
+  --color-orange-accent: #9c4a25;
   --color-red-accent: #a53f3f;
   --color-text-primary: #3a4442;
   --color-text-secondary: #6b7280;
@@ -49,17 +50,4 @@ body {
 
 .animate-subtle-bounce {
   animation: subtle-bounce 3s ease-in-out infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin {
-  animation: spin 1s linear infinite;
 }

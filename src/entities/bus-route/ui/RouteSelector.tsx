@@ -25,7 +25,8 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
     departureTerminals,
     arrivalTerminals,
     loading,
-    error,
+    errors,
+    retry,
     handleAreaChange,
     handleDepartureTerminalChange,
     handleArrivalTerminalChange,
@@ -36,6 +37,7 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
     onDepartureTerminalChange: (terminalCd, terminalNm) => {
       setDepartureTerminalCd(terminalCd);
       setDepartureTerminalNm(terminalNm);
+      setArrivalTerminalCd("");
       onRouteChange({
         departureTerminalCd: terminalCd,
         departureTerminalNm: terminalNm,
@@ -61,8 +63,11 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
         label="출발 지역"
         value={departureAreaCd}
         onChange={handleAreaChange}
-        disabled={loading.areas}
-        placeholder={loading.areas ? "불러오는 중..." : "지역을 선택하세요"}
+        loading={loading.areas}
+        placeholder="지역을 선택하세요"
+        empty={!areas.length ? "선택할 수 있는 출발 지역이 없습니다." : undefined}
+        failed={!!errors.areas}
+        onRetry={retry.areas}
       >
         {areas.map((area) => (
           <option key={area.areaCd} value={area.areaCd}>
@@ -76,19 +81,16 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
         label="출발 터미널"
         value={departureTerminalCd}
         onChange={handleDepartureTerminalChange}
-        disabled={!departureAreaCd || loading.departureTerminals}
-        placeholder={
-          !departureAreaCd
-            ? "지역을 먼저 선택하세요"
-            : loading.departureTerminals
-              ? "불러오는 중..."
-              : "터미널을 선택하세요"
-        }
-        hint={
-          departureAreaCd && departureTerminals.length === 0 && !loading.departureTerminals
-            ? "이 지역에는 출발 가능한 터미널이 없습니다"
+        disabled={!departureAreaCd}
+        loading={loading.departureTerminals}
+        placeholder={departureAreaCd ? "터미널을 선택하세요" : "지역을 먼저 선택하세요"}
+        empty={
+          departureAreaCd && !departureTerminals.length
+            ? "이 지역에는 출발 가능한 터미널이 없습니다."
             : undefined
         }
+        failed={!!errors.departureTerminals}
+        onRetry={retry.departureTerminals}
       >
         {departureTerminals.map((terminal) => (
           <option key={terminal.terminalCd} value={terminal.terminalCd}>
@@ -103,19 +105,18 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
           label="도착 터미널"
           value={arrivalTerminalCd}
           onChange={handleArrivalTerminalChange}
-          disabled={!departureTerminalCd || loading.arrivalTerminals}
+          disabled={!departureTerminalCd}
+          loading={loading.arrivalTerminals}
           placeholder={
-            !departureTerminalCd
-              ? "출발 터미널을 먼저 선택하세요"
-              : loading.arrivalTerminals
-                ? "불러오는 중..."
-                : "도착 터미널을 선택하세요"
+            departureTerminalCd ? "도착 터미널을 선택하세요" : "출발 터미널을 먼저 선택하세요"
           }
-          hint={
-            departureTerminalCd && arrivalTerminals.length === 0 && !loading.arrivalTerminals
-              ? "이 출발지에서 갈 수 있는 목적지가 없습니다"
+          empty={
+            departureTerminalCd && !arrivalTerminals.length
+              ? "이 출발지에서 갈 수 있는 목적지가 없습니다."
               : undefined
           }
+          failed={!!errors.arrivalTerminals}
+          onRetry={retry.arrivalTerminals}
         >
           {arrivalTerminals.map((terminal) => (
             <option key={terminal.terminalCd} value={terminal.terminalCd}>
@@ -124,12 +125,6 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
           ))}
         </SelectField>
       </div>
-
-      {error && (
-        <p className="sm:col-span-2 text-sm text-red-accent">
-          노선 정보를 불러오지 못했습니다. 잠시 후 다시 선택해주세요.
-        </p>
-      )}
     </div>
   );
 }
@@ -140,19 +135,31 @@ function SelectField({
   value,
   onChange,
   disabled,
+  loading,
   placeholder,
-  hint,
+  empty,
+  failed,
+  onRetry,
   children,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  disabled: boolean;
+  disabled?: boolean;
+  loading: boolean;
   placeholder: string;
-  hint?: string;
+  empty?: string;
+  failed: boolean;
+  onRetry: () => void;
   children: ReactNode;
 }) {
+  const message = loading
+    ? `${label} 목록을 불러오는 중…`
+    : failed
+      ? `${label} 목록을 불러오지 못했습니다.`
+      : empty;
+
   return (
     <div>
       <label htmlFor={id} className="mb-2 block text-sm font-medium text-text-primary">
@@ -161,11 +168,13 @@ function SelectField({
       <div className="relative">
         <select
           id={id}
+          name={id}
+          aria-describedby={message ? `${id}-status` : undefined}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          disabled={disabled}
+          disabled={disabled || loading || failed || !!empty}
           required
-          className="h-11 w-full appearance-none rounded-lg border border-beige-light bg-white pl-3 pr-9 text-text-primary transition-all focus:outline-none focus:ring-2 focus:ring-green-primary disabled:bg-cream-bg/60 disabled:text-text-secondary"
+          className="h-11 w-full appearance-none rounded-lg border border-field-border bg-white pl-3 pr-9 text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary disabled:border-beige-light disabled:bg-cream-bg/60 disabled:text-text-secondary"
         >
           <option value="">{placeholder}</option>
           {children}
@@ -183,7 +192,19 @@ function SelectField({
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </div>
-      {hint && <p className="mt-1 text-xs text-text-secondary">{hint}</p>}
+      <p id={`${id}-status`} role="status" className={message ? `mt-1.5 text-sm ${failed ? "text-red-accent" : "text-text-secondary"}` : undefined}>
+        {message}
+      </p>
+      {failed && (
+        <button
+          type="button"
+          aria-label={`${label} 다시 시도`}
+          onClick={onRetry}
+          className="mt-1 min-h-9 rounded px-2 text-sm font-medium text-green-dark underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+        >
+          다시 시도
+        </button>
+      )}
     </div>
   );
 }

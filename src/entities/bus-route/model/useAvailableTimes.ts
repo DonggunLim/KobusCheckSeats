@@ -19,6 +19,7 @@ export function useAvailableTimes(
       ? `${departureTerminalCd}|${arrivalTerminalCd}|${selectedDate}`
       : null;
   const [loaded, setLoaded] = useState<LoadedTimes | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!requestKey) return;
@@ -40,7 +41,7 @@ export function useAvailableTimes(
     return () => {
       stale = true;
     };
-  }, [requestKey, departureTerminalCd, arrivalTerminalCd, selectedDate]);
+  }, [requestKey, departureTerminalCd, arrivalTerminalCd, selectedDate, attempt]);
 
   const current = loaded && loaded.key === requestKey ? loaded : null;
 
@@ -50,6 +51,10 @@ export function useAvailableTimes(
     error: current?.error ?? null,
     seats: current?.data?.seats ?? null,
     checkedAt: current?.data?.checkedAt ?? null,
+    retry: () => {
+      setLoaded(null);
+      setAttempt((previous) => previous + 1);
+    },
   };
 }
 

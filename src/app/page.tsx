@@ -10,16 +10,13 @@ export default function Home() {
       <div className="min-h-screen flex flex-col">
         <Header />
 
-        <main className="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-8 p-4 md:p-8">
-          {/* 검색 패널 */}
-          <section className="lg:flex-1" aria-label="검색">
-            <SearchPanel />
-          </section>
-
-          {/* History */}
-          <aside className="lg:flex-1 rounded-xl" aria-label="조회 기록">
-            <JobHistoryList />
-          </aside>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto grid w-full max-w-7xl items-start gap-5 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-6"
+        >
+          <SearchPanel />
+          <JobHistoryList />
         </main>
       </div>
     </JobHistoryProvider>

@@ -20,6 +20,7 @@ type Loaded<T> = { key: string; data: T; error?: undefined } | { key: string; da
  */
 function useKeyedFetch<T>(key: string | null, load: (key: string) => Promise<T>, label: string) {
   const [loaded, setLoaded] = useState<Loaded<T> | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (key === null) return;
@@ -37,13 +38,17 @@ function useKeyedFetch<T>(key: string | null, load: (key: string) => Promise<T>,
     return () => {
       stale = true;
     };
-  }, [key, load, label]);
+  }, [key, load, label, attempt]);
 
   const current = key !== null && loaded?.key === key ? loaded : null;
   return {
     data: current?.data,
     loading: key !== null && !current,
     error: current?.error ?? null,
+    retry: () => {
+      setLoaded(null);
+      setAttempt((previous) => previous + 1);
+    },
   };
 }
 
@@ -69,18 +74,16 @@ export function useRouteSelector({
     (areaCd: string) => {
       onDepartureAreaChange(areaCd);
       onDepartureTerminalChange('', '');
-      onArrivalTerminalChange('', '');
     },
-    [onDepartureAreaChange, onDepartureTerminalChange, onArrivalTerminalChange]
+    [onDepartureAreaChange, onDepartureTerminalChange]
   );
 
   const handleDepartureTerminalChange = useCallback(
     (terminalCd: string) => {
       const terminal = departureTerminals.find((t) => t.terminalCd === terminalCd);
       onDepartureTerminalChange(terminalCd, terminal?.terminalNm || '');
-      onArrivalTerminalChange('', '');
     },
-    [departureTerminals, onDepartureTerminalChange, onArrivalTerminalChange]
+    [departureTerminals, onDepartureTerminalChange]
   );
 
   const handleArrivalTerminalChange = useCallback(
@@ -100,7 +103,16 @@ export function useRouteSelector({
       departureTerminals: departure.loading,
       arrivalTerminals: arrival.loading,
     },
-    error: areas.error ?? departure.error ?? arrival.error,
+    errors: {
+      areas: areas.error,
+      departureTerminals: departure.error,
+      arrivalTerminals: arrival.error,
+    },
+    retry: {
+      areas: areas.retry,
+      departureTerminals: departure.retry,
+      arrivalTerminals: arrival.retry,
+    },
     handleAreaChange,
     handleDepartureTerminalChange,
     handleArrivalTerminalChange,

@@ -35,7 +35,7 @@ export function TimeSelector({
   onTimeRangeChange,
 }: TimeSelectorProps) {
   const { toggleTime } = useTimeSelector();
-  const { availableTimes, loading, error, seats, checkedAt } = useAvailableTimes(
+  const { availableTimes, loading, error, seats, checkedAt, retry } = useAvailableTimes(
     departureTerminalCd,
     arrivalTerminalCd,
     selectedDate
@@ -46,14 +46,9 @@ export function TimeSelector({
 
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-text-primary">
-          확인할 시간대
-          {mode === "times" && selectedTimes.length > 0 && (
-            <span className="ml-2 text-xs text-text-secondary">{selectedTimes.length}개 선택</span>
-          )}
-        </p>
-        <div role="group" aria-label="시간 선택 방식" className="flex rounded-md border border-beige-light p-0.5 text-xs">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-text-primary">확인할 시간대</h3>
+        <div role="group" aria-label="시간 선택 방식" className="flex rounded-lg bg-cream-bg p-1 text-sm">
           {(
             [
               ["times", "출발 시각 선택"],
@@ -65,8 +60,11 @@ export function TimeSelector({
               type="button"
               aria-pressed={mode === value}
               onClick={() => onModeChange(value)}
-              className={`rounded px-2.5 py-1 transition-colors ${
-                mode === value ? "bg-green-primary text-white" : "text-text-secondary hover:text-text-primary"
+              disabled={!hasRoute}
+              className={`min-h-10 rounded-md px-3 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary disabled:opacity-60 ${
+                mode === value
+                  ? "bg-green-primary text-white"
+                  : "text-text-primary enabled:hover:bg-beige-light"
               }`}
             >
               {label}
@@ -75,11 +73,41 @@ export function TimeSelector({
         </div>
       </div>
 
-      {!hasRoute ? (
-        <p className="text-sm text-text-secondary py-6 text-center">
-          출발지와 도착지를 먼저 선택해주세요
-        </p>
-      ) : mode === "range" ? (
+      <div role="status">
+        {!hasRoute ? (
+          <p className="rounded-lg bg-cream-bg/60 p-3 text-sm text-text-secondary">
+            출발 터미널과 도착 터미널을 선택하면 운행 시간을 확인할 수 있습니다.
+          </p>
+        ) : loading ? (
+          <p className="rounded-lg bg-cream-bg/60 p-3 text-sm text-text-secondary">
+            운행 시간 조회 중…
+          </p>
+        ) : error ? (
+          <p className="text-sm text-red-accent">
+            운행 시간을 불러오지 못했습니다. 다시 조회하거나 시간대 범위로 등록할 수 있습니다.
+          </p>
+        ) : mode === "times" && availableTimes.length === 0 ? (
+          <p className="rounded-lg bg-cream-bg/60 p-3 text-sm text-text-secondary">
+            이 날짜에 표시할 출발 시각이 없습니다. 예매 오픈 전이라면 시간대 범위로 미리 등록하세요.
+          </p>
+        ) : mode === "times" ? (
+          <p className="mb-2 text-sm text-text-secondary">
+            {availableTimes.length}개 출발 시각 · {selectedTimes.length}개 선택
+          </p>
+        ) : null}
+      </div>
+
+      {hasRoute && error && (
+        <button
+          type="button"
+          onClick={retry}
+          className="mb-2 mt-1 min-h-9 rounded px-2 text-sm font-medium text-green-dark underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+        >
+          운행 시간 다시 조회
+        </button>
+      )}
+
+      {hasRoute && mode === "range" ? (
         <RangeFields
           timeRange={timeRange}
           onTimeRangeChange={onTimeRangeChange}
@@ -89,18 +117,9 @@ export function TimeSelector({
           seats={seats}
           checkedAtText={checkedAtText}
         />
-      ) : loading ? (
-        <p className="text-sm text-text-secondary py-6 text-center">운행 시간 조회 중...</p>
-      ) : error ? (
-        <p className="text-sm text-red-accent py-6 text-center">{error}</p>
-      ) : availableTimes.length === 0 ? (
-        <p className="text-sm text-red-accent py-6 text-center">
-          코버스에 조회되는 배차가 없습니다. 명절처럼 예매 오픈 전이라면 &quot;시간대 범위&quot;로
-          미리 등록할 수 있습니다.
-        </p>
-      ) : (
+      ) : hasRoute && !loading && !error && availableTimes.length > 0 ? (
         <>
-          <div className="flex flex-wrap gap-2">
+          <div role="group" aria-label="출발 시각" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {availableTimes.map((time: string) => {
               const isSelected = selectedTimes.includes(time);
               const seat = seats?.[time];
@@ -110,10 +129,10 @@ export function TimeSelector({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => onTimesChange(toggleTime(selectedTimes, time))}
-                  className={`flex min-w-16 flex-col items-center rounded-md border px-3 py-1.5 text-sm transition-all ${
+                  className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-sm tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary ${
                     isSelected
-                      ? "border-green-primary bg-green-primary/10 text-green-dark font-medium"
-                      : "border-beige-light text-text-primary hover:border-green-primary/50 hover:bg-green-primary/5"
+                      ? "border-green-primary bg-green-primary/10 font-semibold text-green-dark ring-1 ring-inset ring-green-primary"
+                      : "border-field-border text-text-primary hover:border-green-primary hover:bg-green-primary/5"
                   }`}
                 >
                   <span>{time}</span>
@@ -127,7 +146,7 @@ export function TimeSelector({
             매진된 시간도 고를 수 있으며, 취소표가 나오면 텔레그램으로 알려드립니다.
           </p>
         </>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -155,34 +174,32 @@ function RangeFields({
 
   return (
     <div className="space-y-3">
+      <p id="time-range-help" className="text-sm text-text-secondary">
+        범위 안에서 출발하는 모든 버스를 확인합니다. 나중에 배차가 추가돼도 감시합니다.
+      </p>
       <div className="flex items-center gap-2">
         <RangeSelect
           label="시작"
           value={timeRange.start}
           onChange={(start) => onTimeRangeChange({ ...timeRange, start })}
         />
-        <span className="text-text-secondary">~</span>
+        <span aria-hidden="true" className="mt-6 text-text-secondary">~</span>
         <RangeSelect
           label="끝"
           value={timeRange.end}
           onChange={(end) => onTimeRangeChange({ ...timeRange, end })}
+          invalid={invalid}
         />
       </div>
-      {invalid ? (
-        <p className="text-xs text-red-accent">시작 시각이 끝 시각보다 늦습니다.</p>
-      ) : (
-        <p className="text-xs text-text-secondary">
-          {loading
-            ? "현재 배차를 조회하는 중입니다. "
-            : error
-              ? `현재 배차를 확인하지 못했습니다(${error}). `
-              : inRange.length > 0
-                ? `${checkedAtText}이 범위에 현재 ${inRange.length}개 시각이 있고 그중 ${soldOutCount}개가 매진입니다. `
-                : "이 범위에는 아직 조회되는 배차가 없습니다. "}
-          범위 안에 출발하는 모든 버스를 확인하므로, 예매 오픈 전이거나 명절 임시차가 나중에 추가돼도
-          감시합니다.
-        </p>
-      )}
+      <p id="time-range-status" role="status" className={`text-sm ${invalid ? "text-red-accent" : "text-text-secondary"}`}>
+        {invalid
+          ? "끝 시각을 시작 시각과 같거나 더 늦게 선택하세요."
+          : loading || error
+            ? null
+            : inRange.length > 0
+              ? `${checkedAtText}범위 내 ${inRange.length}개 시각 중 ${soldOutCount}개 매진`
+              : "이 범위에는 아직 조회되는 배차가 없습니다."}
+      </p>
     </div>
   );
 }
@@ -191,18 +208,23 @@ function RangeSelect({
   label,
   value,
   onChange,
+  invalid = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  invalid?: boolean;
 }) {
   return (
-    <label className="relative flex-1 text-xs text-text-secondary">
-      <span className="sr-only">{label} 시각</span>
+    <label className="relative min-w-0 flex-1 text-sm text-text-primary">
+      <span className="mb-1 block">{label} 시각</span>
       <select
+        name={label === "시작" ? "range-start" : "range-end"}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? "time-range-status" : "time-range-help"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-11 w-full appearance-none rounded-lg border border-beige-light bg-white pl-3 pr-9 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-green-primary"
+        className="h-11 w-full appearance-none rounded-lg border border-field-border bg-white pl-3 pr-8 text-sm tabular-nums text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary aria-invalid:border-red-accent"
       >
         {RANGE_OPTIONS.map((option) => (
           <option key={option} value={option}>
@@ -212,7 +234,7 @@ function RangeSelect({
       </select>
       <svg
         aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
+        className="pointer-events-none absolute bottom-3.5 right-3 text-text-secondary"
         width="16"
         height="16"
         viewBox="0 0 24 24"

@@ -103,18 +103,18 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
     }
   };
   return (
-    <li className="border-b border-beige-light py-4 px-2 hover:bg-cream-bg/50 transition-colors">
+    <li className="py-4 last:pb-0">
       <div className="flex items-start gap-4">
         {/* 좌측: 정보 */}
         <div className="flex-1 min-w-0 space-y-2">
           {/* 노선 */}
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-text-secondary min-w-10 shrink-0">노선</span>
-            <h3 className="font-semibold text-text-primary break-words">
+            <h3 className="min-w-0 font-semibold text-text-primary wrap-anywhere">
               {job.departure} → {job.arrival}
             </h3>
             {job.user?.name && (
-              <span className="text-xs text-text-secondary">({job.user.name} 님)</span>
+              <span className="min-w-0 text-xs text-text-secondary wrap-anywhere">({job.user.name} 님)</span>
             )}
           </div>
 
@@ -193,7 +193,7 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
         {job.status === "active" && (
           <svg
             aria-hidden="true"
-            className="animate-spin text-green-primary shrink-0"
+            className="shrink-0 text-green-primary motion-safe:animate-spin"
             width="16"
             height="16"
             viewBox="0 0 24 24"
@@ -246,9 +246,10 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
             type="button"
             onClick={handleCancel}
             disabled={isCancelling}
-            className="text-xs text-red-accent hover:underline disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+            aria-label={`${job.departure} → ${job.arrival} ${job.targetMonth} ${job.targetDate}일 ${schedule} 감시 취소`}
+            className="min-h-9 rounded px-2 text-sm font-medium text-red-accent enabled:cursor-pointer enabled:hover:bg-red-accent/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-accent disabled:opacity-50"
           >
-            {isCancelling ? "취소 중..." : "감시 취소"}
+            {isCancelling ? "취소 중…" : "감시 취소"}
           </button>
         )}
       </div>

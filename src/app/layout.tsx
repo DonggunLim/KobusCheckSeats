@@ -3,8 +3,8 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "고속버스 좌석 체크",
-  description: "고속버스 빈 좌석을 확인하는 대시보드",
+  title: "고속버스 빈자리 알림",
+  description: "고속버스 빈자리가 생기면 텔레그램으로 알려드립니다.",
   icons: {
     icon: "/favicon.png",
   },
