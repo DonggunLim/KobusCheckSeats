@@ -10,7 +10,7 @@ interface CheckButtonProps {
 }
 
 export function CheckButton({ formData, disabled, onSuccess }: CheckButtonProps) {
-  const { isChecking, startSession } = useCheckSeats();
+  const { isChecking, feedback, startSession } = useCheckSeats();
   const isRange = formData.mode === "range";
   const missing = !formData.departureTerminalCd
     ? "출발 지역과 출발 터미널을 선택하세요."
@@ -48,11 +48,40 @@ export function CheckButton({ formData, disabled, onSuccess }: CheckButtonProps)
         type="button"
         disabled={disabled || isChecking || !!missing}
         aria-busy={isChecking}
-        aria-describedby={missing ? "registration-help booking-help" : "booking-help"}
-        className="w-full rounded-lg bg-green-primary px-4 py-3 font-semibold text-white transition-colors enabled:cursor-pointer enabled:hover:bg-green-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary disabled:cursor-not-allowed disabled:bg-cream-bg disabled:text-text-secondary"
+        aria-describedby={
+          feedback?.kind === "error"
+            ? "registration-feedback booking-help"
+            : missing
+              ? "registration-help booking-help"
+              : "booking-help"
+        }
+        className="flex w-full items-center justify-center gap-2 rounded-lg bg-green-primary px-4 py-3 font-semibold text-white transition-colors enabled:cursor-pointer enabled:hover:bg-green-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary disabled:cursor-not-allowed disabled:bg-cream-bg disabled:text-text-secondary"
       >
+        {isChecking && (
+          <span aria-hidden="true" className="size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
+        )}
         {buttonText}
       </button>
+      <div id="registration-feedback" role="status">
+        {feedback?.kind === "error" && (
+          <div className="mt-3 rounded-lg border border-red-accent/25 bg-red-accent/5 p-3 text-sm text-red-accent">
+            <p className="font-semibold">감시를 등록하지 못했습니다.</p>
+            <p className="mt-1">{feedback.message}</p>
+          </div>
+        )}
+        {feedback?.kind === "success" && (
+          <div className="mt-3 rounded-lg border border-green-primary/25 bg-green-primary/5 p-3 text-sm text-green-dark">
+            <p className="font-semibold">좌석 감시를 등록했습니다.</p>
+            <p className="mt-1 wrap-anywhere">{feedback.message}</p>
+            <a
+              href="#watch-history"
+              className="mt-1 inline-flex min-h-9 items-center rounded-sm font-semibold underline underline-offset-2 hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              감시 기록 보기
+            </a>
+          </div>
+        )}
+      </div>
       <p id="booking-help" className="mt-2 text-sm text-text-secondary">
         자동 예매는 하지 않습니다. 알림을 받은 뒤 코버스에서 직접 예매하세요.
       </p>

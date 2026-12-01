@@ -4,6 +4,7 @@ import { useState } from "react";
 import axios from "axios";
 import type { JobHistoryItem } from "../model/types";
 import { JOB_CANCEL_REASON_LABEL } from "@/shared/constants/job";
+import { KOBUS, KOBUS_BOOKING_URL } from "@/shared/constants/kobus";
 import { toast } from "@/shared/ui/use-toast";
 
 interface JobHistoryItemCardProps {
@@ -166,8 +167,21 @@ export function JobHistoryItemCard({ job, onJobCancelled }: JobHistoryItemCardPr
                   <p>이 기록에는 표시할 시간·좌석 상세 정보가 없습니다.</p>
                 )}
                 <p className="text-text-secondary">
-                  발견 당시 정보입니다. 자동 예매는 하지 않으므로 코버스에서 직접 예매해야 합니다.
+                  발견 당시 잔여석입니다. 현재 좌석은 예매 화면에서 다시 확인하세요.
                 </p>
+                {availableResults.some((slot) => slot.status === KOBUS.STATUS.DEPARTING_SOON) && (
+                  <p className="text-text-secondary">
+                    출발 임박 차량은 고속버스 앱에서만 예매할 수 있습니다.
+                  </p>
+                )}
+                <a
+                  href={KOBUS_BOOKING_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-10 items-center rounded-md border border-field-border px-3 text-sm font-medium text-green-dark hover:bg-cream-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+                >
+                  코버스 예매 페이지 (새 탭)
+                </a>
               </div>
             </div>
           )}

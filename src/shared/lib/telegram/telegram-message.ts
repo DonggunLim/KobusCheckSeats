@@ -2,7 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import prisma from "../prisma";
 import { env } from "../env";
 import { logger } from "../logger";
-import { KOBUS } from "@/shared/constants/kobus";
+import { KOBUS, KOBUS_BOOKING_URL } from "@/shared/constants/kobus";
 import type { CheckResult } from "@/shared/types/bus-check.types";
 
 const log = logger.child({ module: "telegram-message" });
@@ -112,6 +112,6 @@ export async function buildTelegramMessage(result: CheckResult): Promise<string>
     "",
     `확인 대상: ${targetTimeRange ? "시간대 범위" : `${totalCheckCount}개 시각`}`,
     `조회 소요: ${durationSeconds}초`,
-    "예매는 직접 해야 합니다: https://www.kobus.co.kr/mrs/rotinf.do",
+    `예매는 직접 해야 합니다: ${KOBUS_BOOKING_URL}`,
   ].join("\n");
 }

@@ -8,8 +8,10 @@ export function JobHistoryList() {
 
   return (
     <section
+      id="watch-history"
+      tabIndex={-1}
       aria-labelledby="history-heading"
-      className="rounded-2xl border border-beige-light bg-white p-4 shadow-sm sm:p-6"
+      className="scroll-mt-4 rounded-2xl border border-beige-light bg-white p-4 shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-beige-light pb-4">
         <div className="min-w-0 flex-1 basis-44">

@@ -1,3 +1,5 @@
+export const KOBUS_BOOKING_URL = "https://www.kobus.co.kr/mrs/rotinf.do";
+
 // 코버스(KOBUS) API 관련 통합 상수
 export const KOBUS = {
   // API 엔드포인트

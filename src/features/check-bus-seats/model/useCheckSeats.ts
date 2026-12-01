@@ -2,21 +2,27 @@ import { useState, useCallback } from "react";
 import axios from "axios";
 import { useJobHistoryContext } from "@/entities/job-history";
 import { CheckBusSeatsFormData } from "./types";
-import { toast } from "@/shared/ui/use-toast";
+
+type RegistrationFeedback = {
+  kind: "success" | "error";
+  message: string;
+};
 
 export function useCheckSeats() {
   const [isChecking, setIsChecking] = useState(false);
+  const [feedback, setFeedback] = useState<RegistrationFeedback | null>(null);
   const { refetch } = useJobHistoryContext();
 
   const startSession = useCallback(
     async (formData: CheckBusSeatsFormData) => {
       const isRange = formData.mode === "range";
       if (isRange ? formData.timeRange.start > formData.timeRange.end : formData.selectedTimes.length === 0) {
-        toast({ title: "확인할 시간을 선택해주세요", variant: "destructive" });
+        setFeedback({ kind: "error", message: "확인할 출발 시각을 다시 선택하세요." });
         return false;
       }
 
       setIsChecking(true);
+      setFeedback(null);
       try {
         const [year, month, day] = formData.date.split("-");
         const apiPayload = {
@@ -35,23 +41,32 @@ export function useCheckSeats() {
         await axios.post("/api/queue/job", apiPayload);
 
         refetch();
-        toast({
-          title: "좌석 감시를 등록했습니다",
-          description: formData.keepWatching
-            ? "1분마다 확인하고, 새로 좌석이 생길 때마다 텔레그램으로 알려드립니다."
-            : "1분마다 확인하고, 좌석이 발견되면 텔레그램으로 알려드립니다.",
+        const departureDate = new Intl.DateTimeFormat("ko-KR", {
+          dateStyle: "long",
+          timeZone: "Asia/Seoul",
+        }).format(new Date(formData.date));
+        setFeedback({
+          kind: "success",
+          message: `${formData.departureTerminalNm} → ${formData.arrivalTerminalNm} · ${departureDate}`,
         });
         return true;
       } catch (err) {
-        let message = "잠시 후 다시 시도해주세요.";
-        if (axios.isAxiosError<{ error?: string }>(err)) {
-          message =
-            err.response?.status === 429
-              ? "등록 요청이 많습니다. 1분 후 다시 시도해주세요."
-              : err.response?.data?.error || "서버에 연결하지 못했습니다.";
+        let message = "잠시 후 다시 시도하세요.";
+        if (axios.isAxiosError<{ error?: string; details?: unknown }>(err)) {
+          const status = err.response?.status;
+          const data = err.response?.data;
+          if (status === 429) {
+            message = "등록 요청이 많습니다. 1분 후 다시 시도하세요.";
+          } else if (status === 400) {
+            message = data?.details || !data?.error
+              ? "출발지, 도착지, 날짜와 시간을 확인한 뒤 다시 등록하세요."
+              : data.error;
+          } else if (!err.response) {
+            message = "서버에 연결하지 못했습니다. 연결 상태를 확인한 뒤 다시 시도하세요.";
+          }
         }
         console.error("Job registration failed:", err);
-        toast({ title: "감시 등록에 실패했습니다", description: message, variant: "destructive" });
+        setFeedback({ kind: "error", message });
         return false;
       } finally {
         setIsChecking(false);
@@ -62,6 +77,7 @@ export function useCheckSeats() {
 
   return {
     isChecking,
+    feedback,
     startSession,
   };
 }
