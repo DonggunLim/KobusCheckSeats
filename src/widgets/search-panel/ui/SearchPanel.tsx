@@ -20,6 +20,8 @@ const subscribeToClientSnapshot = () => () => {};
 export function SearchPanel() {
   const {
     formData,
+    departureCutoff,
+    expiredSelectionCount,
     timeRangeError,
     resetKey,
     handleRouteChange,
@@ -55,9 +57,11 @@ export function SearchPanel() {
           departureTerminalCd={formData.departureTerminalCd}
           arrivalTerminalCd={formData.arrivalTerminalCd}
           selectedDate={formData.date}
+          departureCutoff={departureCutoff}
           mode={formData.mode}
           onModeChange={handleModeChange}
           selectedTimes={formData.selectedTimes}
+          expiredSelectionCount={expiredSelectionCount}
           onTimesChange={handleTimesChange}
           timeRange={formData.timeRange}
           timeRangeError={timeRangeError}

@@ -10,9 +10,11 @@ interface TimeSelectorProps {
   departureTerminalCd: string;
   arrivalTerminalCd: string;
   selectedDate: string;
+  departureCutoff: number | null;
   mode: TimeSelectionMode;
   onModeChange: (mode: TimeSelectionMode) => void;
   selectedTimes: string[];
+  expiredSelectionCount: number;
   onTimesChange: (times: string[]) => void;
   timeRange: TimeRange;
   timeRangeError: string | null;
@@ -38,19 +40,18 @@ export function TimeSelector({
   departureTerminalCd,
   arrivalTerminalCd,
   selectedDate,
+  departureCutoff,
   mode,
   onModeChange,
   selectedTimes,
+  expiredSelectionCount,
   onTimesChange,
   timeRange,
   timeRangeError,
   onTimeRangeChange,
 }: TimeSelectorProps) {
-  const { availableTimes, loading, error, seats, checkedAt, retry } = useAvailableTimes(
-    departureTerminalCd,
-    arrivalTerminalCd,
-    selectedDate
-  );
+  const { availableTimes, hasScheduledDepartures, loading, error, seats, checkedAt, retry } =
+    useAvailableTimes(departureTerminalCd, arrivalTerminalCd, selectedDate, departureCutoff);
 
   const hasRoute = !!(departureTerminalCd && arrivalTerminalCd);
   const checkedAtText = checkedAt ? `잔여석은 ${formatKSTTime(checkedAt)} 기준입니다. ` : "";
@@ -99,9 +100,16 @@ export function TimeSelector({
           </p>
         ) : mode === "times" && availableTimes.length === 0 ? (
           <p className="rounded-lg bg-cream-bg/60 p-3 text-sm text-text-secondary">
-            이 날짜에 표시할 출발 시각이 없습니다. 예매 오픈 전이라면 시간대 범위로 미리 등록하세요.
+            {hasScheduledDepartures
+              ? "이 날짜에 남은 출발 시각이 없습니다. 다른 날짜를 선택하세요."
+              : "이 날짜에 표시할 출발 시각이 없습니다. 예매 오픈 전이라면 시간대 범위로 미리 등록하세요."}
           </p>
         ) : null}
+        {mode === "times" && expiredSelectionCount > 0 && (
+          <p className="mb-2 rounded-lg bg-cream-bg/60 p-3 text-sm text-text-primary">
+            이미 지난 출발 시각 {expiredSelectionCount}개를 선택에서 제외했습니다.
+          </p>
+        )}
       </div>
 
       {hasRoute && error && (

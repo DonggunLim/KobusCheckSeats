@@ -51,6 +51,17 @@ export function getDepartureTimestampKST(date: string, time: string): number {
   return Date.parse(`${date}T${time}:00+09:00`);
 }
 
+export function filterUpcomingDepartureTimes(
+  times: string[],
+  date: string,
+  cutoff: number | null
+): string[] {
+  if (cutoff === null || times.length === 0 || cutoff < getDepartureTimestampKST(date, "00:00")) {
+    return times;
+  }
+  return times.filter((time) => getDepartureTimestampKST(date, time) > cutoff);
+}
+
 export function getTargetDateTimeKST(
   targetYear: number | undefined,
   targetMonth: string,

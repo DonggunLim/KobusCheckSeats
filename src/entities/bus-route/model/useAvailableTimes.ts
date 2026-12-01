@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { fetchAvailableTimes } from "../api";
 import type { FetchAvailableTimesResponse } from "./types";
-import { getKSTDateString } from "@/shared/lib/date";
+import { filterUpcomingDepartureTimes } from "@/shared/lib/date";
 
 type LoadedTimes =
   | { key: string; data: FetchAvailableTimesResponse; error?: undefined }
@@ -12,7 +12,8 @@ type LoadedTimes =
 export function useAvailableTimes(
   departureTerminalCd: string,
   arrivalTerminalCd: string,
-  selectedDate: string
+  selectedDate: string,
+  departureCutoff: number | null
 ) {
   const requestKey =
     departureTerminalCd && arrivalTerminalCd
@@ -44,9 +45,11 @@ export function useAvailableTimes(
   }, [requestKey, departureTerminalCd, arrivalTerminalCd, selectedDate, attempt]);
 
   const current = loaded && loaded.key === requestKey ? loaded : null;
+  const scheduledTimes = current?.data?.times ?? [];
 
   return {
-    availableTimes: current?.data ? filterFutureTimes(current.data.times, selectedDate) : [],
+    availableTimes: filterUpcomingDepartureTimes(scheduledTimes, selectedDate, departureCutoff),
+    hasScheduledDepartures: scheduledTimes.length > 0,
     loading: !!requestKey && !current,
     error: current?.error ?? null,
     seats: current?.data?.seats ?? null,
@@ -56,25 +59,4 @@ export function useAvailableTimes(
       setAttempt((previous) => previous + 1);
     },
   };
-}
-
-function getKSTTimeMinutes(): number {
-  const kstNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Seoul" }));
-  return kstNow.getHours() * 60 + kstNow.getMinutes();
-}
-
-function filterFutureTimes(times: string[], selectedDate: string): string[] {
-  // 선택한 날짜가 오늘(KST)인지 확인
-  const todayKST = getKSTDateString();
-
-  if (selectedDate !== todayKST) {
-    return times;
-  }
-
-  // 오늘이면 현재 KST 시간 이후의 시간들만 필터링
-  const currentMinutes = getKSTTimeMinutes();
-  return times.filter((time) => {
-    const [hours, minutes] = time.split(":").map(Number);
-    return hours * 60 + minutes > currentMinutes;
-  });
 }

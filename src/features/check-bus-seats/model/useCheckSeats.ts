@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import axios from "axios";
 import { useJobHistoryContext } from "@/entities/job-history";
-import { getDepartureTimestampKST } from "@/shared/lib/date";
+import { filterUpcomingDepartureTimes, getDepartureTimestampKST } from "@/shared/lib/date";
 import { getTimeRangeError } from "@/shared/lib/time-range";
 import { CheckBusSeatsFormData } from "./types";
 
@@ -25,7 +25,10 @@ export function useCheckSeats() {
           )
         : formData.selectedTimes.length === 0
           ? "확인할 출발 시각을 다시 선택하세요."
-          : null;
+          : filterUpcomingDepartureTimes(formData.selectedTimes, formData.date, Date.now()).length !==
+              formData.selectedTimes.length
+            ? "이미 지난 출발 시각이 있습니다. 남은 시각을 확인한 뒤 등록하세요."
+            : null;
       if (selectionError) {
         setFeedback({ kind: "error", message: selectionError });
         return false;

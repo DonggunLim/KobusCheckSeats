@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { getDepartureTimestampKST, getTodayDate } from "@/shared/lib/date";
+import { filterUpcomingDepartureTimes, getDepartureTimestampKST, getTodayDate } from "@/shared/lib/date";
 import { getTimeRangeError } from "@/shared/lib/time-range";
 import type {
   CheckBusSeatsFormData,
@@ -23,30 +23,39 @@ function createInitialFormData(): CheckBusSeatsFormData {
   };
 }
 
-function useTimeRangeValidation({ mode, date, timeRange }: CheckBusSeatsFormData) {
-  const deadline = mode === "range" ? getDepartureTimestampKST(date, timeRange.end) : null;
+const MINUTE_MS = 60_000;
+
+function useDepartureCutoff(date: string) {
+  const dayStart = date ? getDepartureTimestampKST(date, "00:00") : NaN;
+  const dayEnd = dayStart + 24 * 60 * MINUTE_MS;
   const subscribe = useCallback(
     (onChange: () => void) => {
       let timer: number | undefined;
-      if (deadline !== null) {
-        const scheduleExpiry = () => {
-          const delay = deadline - Date.now();
-          if (delay > 0) {
-            timer = window.setTimeout(scheduleExpiry, Math.min(delay, 2 ** 31 - 1));
-          } else {
+      if (Number.isFinite(dayStart)) {
+        const schedule = () => {
+          const now = Date.now();
+          if (now >= dayEnd) return;
+          const nextMinute = (Math.floor(now / MINUTE_MS) + 1) * MINUTE_MS;
+          const delay = Math.max(dayStart, nextMinute) - now;
+          timer = window.setTimeout(() => {
             onChange();
-          }
+            schedule();
+          }, Math.min(delay, 2 ** 31 - 1));
         };
-        scheduleExpiry();
+        schedule();
       }
       return () => window.clearTimeout(timer);
     },
-    [deadline]
+    [dayStart, dayEnd]
   );
 
   return useSyncExternalStore(
     subscribe,
-    () => (deadline === null ? null : getTimeRangeError(timeRange, deadline)),
+    () => {
+      if (!Number.isFinite(dayStart)) return null;
+      const minute = Math.floor(Date.now() / MINUTE_MS) * MINUTE_MS;
+      return minute < dayStart ? null : Math.min(minute, dayEnd);
+    },
     () => null
   );
 }
@@ -54,7 +63,20 @@ function useTimeRangeValidation({ mode, date, timeRange }: CheckBusSeatsFormData
 export function useSearchPanel() {
   const [resetKey, setResetKey] = useState(0);
   const [formData, setFormData] = useState<CheckBusSeatsFormData>(createInitialFormData);
-  const timeRangeError = useTimeRangeValidation(formData);
+  const departureCutoff = useDepartureCutoff(
+    formData.departureTerminalCd && formData.arrivalTerminalCd ? formData.date : ""
+  );
+  const upcomingTimes = formData.mode === "times"
+    ? filterUpcomingDepartureTimes(formData.selectedTimes, formData.date, departureCutoff)
+    : formData.selectedTimes;
+  const expiredSelectionCount = formData.selectedTimes.length - upcomingTimes.length;
+  const timeRangeError = formData.mode === "range"
+    ? getTimeRangeError(
+        formData.timeRange,
+        getDepartureTimestampKST(formData.date, formData.timeRange.end),
+        departureCutoff ?? Number.NEGATIVE_INFINITY
+      )
+    : null;
 
   // 노선 변경 핸들러
   const handleRouteChange = (route: {
@@ -109,7 +131,9 @@ export function useSearchPanel() {
   };
 
   return {
-    formData,
+    formData: expiredSelectionCount > 0 ? { ...formData, selectedTimes: upcomingTimes } : formData,
+    departureCutoff,
+    expiredSelectionCount,
     timeRangeError,
     resetKey,
     handleRouteChange,
