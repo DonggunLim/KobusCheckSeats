@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useAvailableTimes } from "../model/useAvailableTimes";
 import { useTimeSelector } from "../model/useTimeSelector";
 import type { TimeSeatSummary } from "../model/types";
@@ -23,6 +24,15 @@ const RANGE_OPTIONS = Array.from({ length: 49 }, (_, index) => {
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 });
 
+const TIME_WINDOWS = [
+  { start: "00:00", end: "05:59", label: "새벽" },
+  { start: "06:00", end: "11:59", label: "오전" },
+  { start: "12:00", end: "17:59", label: "오후" },
+  { start: "18:00", end: "24:00", label: "저녁·밤" },
+] as const;
+
+const TIME_FILTER_THRESHOLD = 12;
+
 export function TimeSelector({
   departureTerminalCd,
   arrivalTerminalCd,
@@ -34,7 +44,6 @@ export function TimeSelector({
   timeRange,
   onTimeRangeChange,
 }: TimeSelectorProps) {
-  const { toggleTime } = useTimeSelector();
   const { availableTimes, loading, error, seats, checkedAt, retry } = useAvailableTimes(
     departureTerminalCd,
     arrivalTerminalCd,
@@ -90,10 +99,6 @@ export function TimeSelector({
           <p className="rounded-lg bg-cream-bg/60 p-3 text-sm text-text-secondary">
             이 날짜에 표시할 출발 시각이 없습니다. 예매 오픈 전이라면 시간대 범위로 미리 등록하세요.
           </p>
-        ) : mode === "times" ? (
-          <p className="mb-2 text-sm text-text-secondary">
-            {availableTimes.length}개 출발 시각 · {selectedTimes.length}개 선택
-          </p>
         ) : null}
       </div>
 
@@ -118,36 +123,115 @@ export function TimeSelector({
           checkedAtText={checkedAtText}
         />
       ) : hasRoute && !loading && !error && availableTimes.length > 0 ? (
-        <>
-          <div role="group" aria-label="출발 시각" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-            {availableTimes.map((time: string) => {
-              const isSelected = selectedTimes.includes(time);
-              const seat = seats?.[time];
-              return (
-                <button
-                  key={time}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => onTimesChange(toggleTime(selectedTimes, time))}
-                  className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-sm tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary ${
-                    isSelected
-                      ? "border-green-primary bg-green-primary/10 font-semibold text-green-dark ring-1 ring-inset ring-green-primary"
-                      : "border-field-border text-text-primary hover:border-green-primary hover:bg-green-primary/5"
-                  }`}
-                >
-                  <span>{time}</span>
-                  {seat && <SeatLabel seat={seat} />}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-xs text-text-secondary">
-            {checkedAtText}
-            매진된 시간도 고를 수 있으며, 취소표가 나오면 텔레그램으로 알려드립니다.
-          </p>
-        </>
+        <DepartureTimes
+          key={`${departureTerminalCd}:${arrivalTerminalCd}:${selectedDate}`}
+          availableTimes={availableTimes}
+          selectedTimes={selectedTimes}
+          onTimesChange={onTimesChange}
+          seats={seats}
+          checkedAtText={checkedAtText}
+        />
       ) : null}
     </div>
+  );
+}
+
+function DepartureTimes({
+  availableTimes,
+  selectedTimes,
+  onTimesChange,
+  seats,
+  checkedAtText,
+}: {
+  availableTimes: string[];
+  selectedTimes: string[];
+  onTimesChange: (times: string[]) => void;
+  seats: Record<string, TimeSeatSummary> | null;
+  checkedAtText: string;
+}) {
+  const { toggleTime } = useTimeSelector();
+  const [filter, setFilter] = useState<string | null>(null);
+  const canFilter = availableTimes.length > TIME_FILTER_THRESHOLD;
+  // Keep short timetables unfiltered, and open the first populated window on busy routes.
+  const timeWindow = canFilter
+    ? TIME_WINDOWS.find(({ start, end }) =>
+        filter === null ? availableTimes[0] >= start && availableTimes[0] <= end : filter === start
+      )
+    : undefined;
+  const visibleTimes = timeWindow
+    ? availableTimes.filter((time) => time >= timeWindow.start && time <= timeWindow.end)
+    : availableTimes;
+
+  return (
+    <>
+      {canFilter && (
+        <label className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-text-primary">
+          표시할 시간대
+          <select
+            name="departure-window"
+            value={timeWindow?.start ?? ""}
+            onChange={(event) => setFilter(event.target.value)}
+            className="min-h-10 max-w-full rounded-lg border border-field-border bg-white px-2 text-sm font-normal text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+          >
+            <option value="">전체 시간</option>
+            {TIME_WINDOWS.map(({ start, end, label }) => (
+              <option key={start} value={start}>
+                {label} ({start}~{end})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <div role="status" className="mb-2 text-sm text-text-secondary">
+        <p>
+          {timeWindow
+            ? `전체 ${availableTimes.length}개 중 ${visibleTimes.length}개 표시`
+            : `${availableTimes.length}개 출발 시각`}
+          {" · "}
+          {selectedTimes.length}개 선택
+        </p>
+        {selectedTimes.length > 0 && (
+          <p className="mt-1 text-green-dark tabular-nums">
+            선택한 시각: {selectedTimes.join(", ")}
+          </p>
+        )}
+        {visibleTimes.length === 0 && (
+          <p className="mt-2 rounded-lg bg-cream-bg/60 p-3">
+            이 시간대에 출발하는 차량이 없습니다. 다른 시간대를 선택하세요.
+          </p>
+        )}
+      </div>
+
+      {visibleTimes.length > 0 && (
+        <div role="group" aria-label="출발 시각" className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          {visibleTimes.map((time) => {
+            const isSelected = selectedTimes.includes(time);
+            const seat = seats?.[time];
+            return (
+              <button
+                key={time}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onTimesChange(toggleTime(selectedTimes, time))}
+                className={`flex min-h-12 flex-col items-center justify-center rounded-lg border px-2 py-1.5 text-sm tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary ${
+                  isSelected
+                    ? "border-green-primary bg-green-primary/10 font-semibold text-green-dark ring-1 ring-inset ring-green-primary"
+                    : "border-field-border text-text-primary hover:border-green-primary hover:bg-green-primary/5"
+                }`}
+              >
+                <span>{time}</span>
+                {seat && <SeatLabel seat={seat} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <p className="mt-3 text-xs text-text-secondary">
+        {checkedAtText}
+        잔여석은 같은 시각에 출발하는 차량의 합계입니다. 매진된 시각도 감시할 수 있습니다.
+      </p>
+    </>
   );
 }
 
@@ -253,9 +337,14 @@ function SeatLabel({ seat }: { seat: TimeSeatSummary }) {
     return <span className="text-[11px] font-medium text-red-accent">매진</span>;
   }
   if (seat.departingSoon) {
-    return <span className="text-[11px] text-orange-accent">출발임박</span>;
+    return (
+      <span className="flex flex-col text-[11px] font-medium text-orange-accent">
+        <span>잔여 {seat.remainSeats}석</span>
+        <span>앱 예매만</span>
+      </span>
+    );
   }
-  return <span className="text-[11px] text-text-secondary">{seat.remainSeats}석</span>;
+  return <span className="text-[11px] text-text-secondary">잔여 {seat.remainSeats}석</span>;
 }
 
 function formatKSTTime(iso: string): string {
