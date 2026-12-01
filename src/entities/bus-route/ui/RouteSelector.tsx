@@ -14,11 +14,18 @@ interface RouteSelectorProps {
   onRouteChange: (route: RouteChangeData) => void;
 }
 
+const TERMINAL_SEARCH_THRESHOLD = 12;
+
+function normalizeTerminalName(name: string) {
+  return name.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+}
+
 export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
   const [departureAreaCd, setDepartureAreaCd] = useState("");
   const [departureTerminalCd, setDepartureTerminalCd] = useState("");
   const [departureTerminalNm, setDepartureTerminalNm] = useState("");
   const [arrivalTerminalCd, setArrivalTerminalCd] = useState("");
+  const [arrivalQuery, setArrivalQuery] = useState("");
 
   const {
     areas,
@@ -38,6 +45,7 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
       setDepartureTerminalCd(terminalCd);
       setDepartureTerminalNm(terminalNm);
       setArrivalTerminalCd("");
+      setArrivalQuery("");
       onRouteChange({
         departureTerminalCd: terminalCd,
         departureTerminalNm: terminalNm,
@@ -47,6 +55,7 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
     },
     onArrivalTerminalChange: (terminalCd, terminalNm) => {
       setArrivalTerminalCd(terminalCd);
+      setArrivalQuery("");
       onRouteChange({
         departureTerminalCd,
         departureTerminalNm,
@@ -55,6 +64,17 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
       });
     },
   });
+
+  const showArrivalSearch = arrivalTerminals.length > TERMINAL_SEARCH_THRESHOLD;
+  const searchTerm = showArrivalSearch ? normalizeTerminalName(arrivalQuery) : "";
+  const matchingArrivals = searchTerm
+    ? arrivalTerminals.filter((terminal) => normalizeTerminalName(terminal.terminalNm).includes(searchTerm))
+    : arrivalTerminals;
+  const retainedArrival =
+    searchTerm && arrivalTerminalCd && !matchingArrivals.some((terminal) => terminal.terminalCd === arrivalTerminalCd)
+      ? arrivalTerminals.find((terminal) => terminal.terminalCd === arrivalTerminalCd)
+      : undefined;
+  const noMatches = !!searchTerm && matchingArrivals.length === 0;
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -100,15 +120,50 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
       </SelectField>
 
       <div className="sm:col-span-2">
+        {showArrivalSearch && (
+          <div className="mb-3">
+            <label htmlFor="arrival-terminal-search" className="mb-2 block text-sm font-medium text-text-primary">
+              도착 터미널 검색
+            </label>
+            <input
+              id="arrival-terminal-search"
+              name="arrival-terminal-search"
+              type="search"
+              value={arrivalQuery}
+              placeholder="예: 부산…"
+              autoComplete="off"
+              aria-controls="arrival-terminal"
+              aria-describedby="arrival-search-status"
+              onChange={(event) => setArrivalQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                }
+              }}
+              className="h-11 w-full rounded-lg border border-field-border bg-white px-3 text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+            />
+            <p id="arrival-search-status" role="status" className="mt-1.5 text-sm text-text-secondary">
+              {noMatches
+                ? "일치하는 터미널이 없습니다. 검색어를 바꿔 보세요."
+                : searchTerm
+                  ? `일치하는 터미널 ${matchingArrivals.length}곳`
+                  : `이름을 입력해 도착지 ${arrivalTerminals.length}곳을 좁혀 보세요.`}
+            </p>
+          </div>
+        )}
         <SelectField
           id="arrival-terminal"
           label="도착 터미널"
           value={arrivalTerminalCd}
           onChange={handleArrivalTerminalChange}
-          disabled={!departureTerminalCd}
+          disabled={!departureTerminalCd || (noMatches && !retainedArrival)}
           loading={loading.arrivalTerminals}
           placeholder={
-            departureTerminalCd ? "도착 터미널을 선택하세요" : "출발 터미널을 먼저 선택하세요"
+            !departureTerminalCd
+              ? "출발 터미널을 먼저 선택하세요"
+              : noMatches
+                ? "검색 결과 없음"
+                : "도착 터미널을 선택하세요"
           }
           empty={
             departureTerminalCd && !arrivalTerminals.length
@@ -118,7 +173,12 @@ export function RouteSelector({ onRouteChange }: RouteSelectorProps) {
           failed={!!errors.arrivalTerminals}
           onRetry={retry.arrivalTerminals}
         >
-          {arrivalTerminals.map((terminal) => (
+          {retainedArrival && (
+            <optgroup label="현재 선택">
+              <option value={retainedArrival.terminalCd}>{retainedArrival.terminalNm}</option>
+            </optgroup>
+          )}
+          {matchingArrivals.map((terminal) => (
             <option key={terminal.terminalCd} value={terminal.terminalCd}>
               {terminal.terminalNm}
             </option>
