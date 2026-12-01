@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { Fragment, useState, useSyncExternalStore } from "react";
 import { RouteSelector, TimeSelector } from "@/entities/bus-route";
-import { CheckButton } from "@/features/check-bus-seats";
+import { RegistrationForm } from "@/features/check-bus-seats";
 import { getKSTDateString, getTodayDate } from "@/shared/lib/date";
 import { useSearchPanel } from "../model/useSearchPanel";
 
@@ -43,11 +43,11 @@ export function SearchPanel() {
           노선과 날짜를 고른 뒤 알림을 받을 출발 시각을 선택하세요.
         </p>
       </div>
-      <div className="space-y-5">
-        {/* 노선 선택 */}
-        <RouteSelector key={resetKey} onRouteChange={handleRouteChange} />
-
-        <DepartureDateField key={resetKey} date={formData.date} onDateChange={handleDateChange} />
+      <RegistrationForm formData={formData} onSuccess={resetForm}>
+        <Fragment key={resetKey}>
+          <RouteSelector onRouteChange={handleRouteChange} />
+          <DepartureDateField date={formData.date} onDateChange={handleDateChange} />
+        </Fragment>
 
         {/* 시간 선택 */}
         <TimeSelector
@@ -79,10 +79,7 @@ export function SearchPanel() {
             </span>
           </span>
         </label>
-
-        {/* 조회 시작 버튼 */}
-        <CheckButton formData={formData} onSuccess={resetForm} />
-      </div>
+      </RegistrationForm>
     </section>
   );
 }

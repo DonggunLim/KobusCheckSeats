@@ -1,1 +1,1 @@
-export { CheckButton } from "./ui/CheckButton";
+export { RegistrationForm } from "./ui/RegistrationForm";

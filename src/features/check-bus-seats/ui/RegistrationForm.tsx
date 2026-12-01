@@ -1,15 +1,16 @@
 "use client";
 
-import { CheckBusSeatsFormData } from "../model/types";
+import type { FormEvent, ReactNode } from "react";
+import type { CheckBusSeatsFormData } from "../model/types";
 import { useCheckSeats } from "../model/useCheckSeats";
 
-interface CheckButtonProps {
+interface RegistrationFormProps {
   formData: CheckBusSeatsFormData;
-  disabled?: boolean;
-  onSuccess?: () => void;
+  onSuccess: () => void;
+  children: ReactNode;
 }
 
-export function CheckButton({ formData, disabled, onSuccess }: CheckButtonProps) {
+export function RegistrationForm({ formData, onSuccess, children }: RegistrationFormProps) {
   const { isChecking, feedback, startSession } = useCheckSeats();
   const isRange = formData.mode === "range";
   const missing = !formData.departureTerminalCd
@@ -33,20 +34,26 @@ export function CheckButton({ formData, disabled, onSuccess }: CheckButtonProps)
         ? `${formData.timeRange.start}~${formData.timeRange.end} 감시 등록`
         : `${formData.selectedTimes.length}개 출발 시각 감시 등록`;
 
-  const handleClick = async () => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isChecking || missing) return;
     const registered = await startSession(formData);
-    if (registered) onSuccess?.();
+    if (registered) onSuccess();
   };
 
   return (
-    <div className="w-full">
+    <form autoComplete="off" onSubmit={handleSubmit}>
+      <fieldset disabled={isChecking} className="mb-5 min-w-0 space-y-5">
+        <legend className="sr-only">감시 조건</legend>
+        {children}
+      </fieldset>
+
       {missing && (
         <p id="registration-help" className="mb-2 text-sm text-text-secondary">{missing}</p>
       )}
       <button
-        onClick={handleClick}
-        type="button"
-        disabled={disabled || isChecking || !!missing}
+        type="submit"
+        disabled={isChecking || !!missing}
         aria-busy={isChecking}
         aria-describedby={
           feedback?.kind === "error"
@@ -63,6 +70,11 @@ export function CheckButton({ formData, disabled, onSuccess }: CheckButtonProps)
         {buttonText}
       </button>
       <div id="registration-feedback" role="status">
+        {isChecking && (
+          <p className="mt-2 text-sm text-text-secondary">
+            등록 결과를 확인하는 동안에는 입력을 변경할 수 없습니다.
+          </p>
+        )}
         {feedback?.kind === "error" && (
           <div className="mt-3 rounded-lg border border-red-accent/25 bg-red-accent/5 p-3 text-sm text-red-accent">
             <p className="font-semibold">감시를 등록하지 못했습니다.</p>
@@ -85,6 +97,6 @@ export function CheckButton({ formData, disabled, onSuccess }: CheckButtonProps)
       <p id="booking-help" className="mt-2 text-sm text-text-secondary">
         자동 예매는 하지 않습니다. 알림을 받은 뒤 코버스에서 직접 예매하세요.
       </p>
-    </div>
+    </form>
   );
 }
