@@ -67,11 +67,9 @@ export function useSearchPanel() {
       return;
     }
     // 날짜마다 배차가 다르므로 이전 날짜에서 고른 시간은 버린다.
-    setFormData((prev) => ({
-      ...prev,
-      date,
-      selectedTimes: [],
-    }));
+    setFormData((prev) =>
+      prev.date === date ? prev : { ...prev, date, selectedTimes: [] }
+    );
   };
 
   // 폼 리셋 핸들러

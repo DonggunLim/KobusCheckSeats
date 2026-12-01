@@ -1,9 +1,21 @@
 "use client";
 
+import { useState, useSyncExternalStore } from "react";
 import { RouteSelector, TimeSelector } from "@/entities/bus-route";
 import { CheckButton } from "@/features/check-bus-seats";
-import { getTodayDate } from "@/shared/lib/date";
+import { getKSTDateString, getTodayDate } from "@/shared/lib/date";
 import { useSearchPanel } from "../model/useSearchPanel";
+
+const departureDateFormatter = new Intl.DateTimeFormat("ko-KR", {
+  timeZone: "Asia/Seoul",
+  year: "numeric",
+  month: "long",
+  day: "numeric",
+  weekday: "long",
+});
+
+// The first client render must not assume the server HTML was generated today.
+const subscribeToClientSnapshot = () => () => {};
 
 export function SearchPanel() {
   const {
@@ -35,25 +47,7 @@ export function SearchPanel() {
         {/* 노선 선택 */}
         <RouteSelector key={resetKey} onRouteChange={handleRouteChange} />
 
-        {/* 날짜 */}
-        <div className="min-w-0">
-          <label
-            htmlFor="departure-date"
-            className="block text-sm font-medium mb-2 text-text-primary"
-          >
-            출발 날짜
-          </label>
-          <input
-            id="departure-date"
-            name="departure-date"
-            type="date"
-            value={formData.date}
-            onChange={(e) => handleDateChange(e.target.value)}
-            min={getTodayDate()}
-            className="block h-11 w-full min-w-0 max-w-full rounded-lg border border-field-border bg-white px-3 text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
-            required
-          />
-        </div>
+        <DepartureDateField key={resetKey} date={formData.date} onDateChange={handleDateChange} />
 
         {/* 시간 선택 */}
         <TimeSelector
@@ -90,5 +84,81 @@ export function SearchPanel() {
         <CheckButton formData={formData} onSuccess={resetForm} />
       </div>
     </section>
+  );
+}
+
+function DepartureDateField({
+  date,
+  onDateChange,
+}: {
+  date: string;
+  onDateChange: (date: string) => void;
+}) {
+  const today = useSyncExternalStore(subscribeToClientSnapshot, getTodayDate, () => "");
+  const [message, setMessage] = useState("");
+  let tomorrow = "";
+  if (today) {
+    const nextDay = new Date(today);
+    nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+    tomorrow = getKSTDateString(nextDay);
+  }
+
+  function chooseDate(nextDate: string) {
+    if (!nextDate) {
+      setMessage("출발 날짜를 선택하세요. 기존 날짜는 유지됩니다.");
+      return;
+    }
+    if (nextDate < today) {
+      setMessage("지난 날짜는 선택할 수 없습니다. 기존 날짜는 유지됩니다.");
+      return;
+    }
+    setMessage("");
+    onDateChange(nextDate);
+  }
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label htmlFor="departure-date" className="text-sm font-medium text-text-primary">
+          출발 날짜
+        </label>
+        <div role="group" aria-label="출발 날짜 빠른 선택" className="flex gap-2">
+          {[
+            { label: "오늘", value: today },
+            { label: "내일", value: tomorrow },
+          ].map(({ label, value }) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={date === value && !!value}
+              disabled={!value}
+              onClick={() => chooseDate(value)}
+              className="min-h-10 rounded-lg border border-field-border px-4 text-sm font-medium text-green-dark transition-colors enabled:hover:bg-cream-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary aria-pressed:border-green-primary aria-pressed:bg-green-primary aria-pressed:text-white aria-pressed:enabled:hover:bg-green-dark disabled:opacity-60"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <input
+        id="departure-date"
+        name="departure-date"
+        type="date"
+        value={today ? date : ""}
+        onChange={(event) => chooseDate(event.target.value)}
+        min={today || undefined}
+        aria-describedby={message ? "departure-date-summary departure-date-feedback" : "departure-date-summary"}
+        className="block h-11 w-full min-w-0 max-w-full rounded-lg border border-field-border bg-white px-3 text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-primary"
+        disabled={!today}
+        required
+      />
+      <p id="departure-date-summary" className="text-sm text-text-secondary">
+        {today && <><time dateTime={date}>{departureDateFormatter.format(new Date(date))}</time> · </>}
+        한국 시간 기준
+      </p>
+      <div id="departure-date-feedback" role="status">
+        {message && <p className="text-sm text-red-accent">{message}</p>}
+      </div>
+    </div>
   );
 }
